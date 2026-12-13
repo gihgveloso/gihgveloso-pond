@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>walk my path · Giovanna</title>
+    <meta name="description" content="Stepping stones through Giovanna's path in computer engineering." />
+    <meta name="theme-color" content="#9cc9b8" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="path">
+    <a class="skip" href="#milestones">skip to the milestones</a>
+    <div id="pond" class="stage"></div>
+    <header class="path-head">
+      <a class="home-link" href="/" data-wipe aria-label="back to the pond">← pond</a>
+      <h1>walk my path</h1>
+      <p class="hint" aria-hidden="true">scroll to hop along</p>
+    </header>
+    <ol id="milestones" class="cards" aria-label="milestones"></ol>
+    <a id="back" class="back-btn" href="/" data-wipe>back to the pond</a>
+    <div id="scroller" class="scroller" aria-hidden="true"></div>
+    <script type="module" src="/src/path/main.ts"></script>
+  </body>
+</html>

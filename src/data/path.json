@@ -1,0 +1,41 @@
+{
+  "_note": "Edit freely. Each entry becomes a stepping stone. icon is one of: cap, robot, bolt, board, chip, sprout",
+  "milestones": [
+    {
+      "year": "2022",
+      "title": "computer engineering at UFU",
+      "line": "first day on campus, first semester of calculus and a lot of curiosity",
+      "icon": "cap"
+    },
+    {
+      "year": "2023",
+      "title": "joined EDROM",
+      "line": "the robotics team, where robots learn to see and to make decisions",
+      "icon": "robot"
+    },
+    {
+      "year": "2023",
+      "title": "PET Elétrica",
+      "line": "research, events and workshops with a group that feels like home",
+      "icon": "bolt"
+    },
+    {
+      "year": "2024",
+      "title": "teaching assistant",
+      "line": "helping other students with weekly sessions, online and in person",
+      "icon": "board"
+    },
+    {
+      "year": "2024",
+      "title": "first embedded project",
+      "line": "an STM32 that talks in morse code, blinking and beeping",
+      "icon": "chip"
+    },
+    {
+      "year": "now",
+      "title": "current projects",
+      "line": "a vision guided robot arm and a few little corners of the internet",
+      "icon": "sprout"
+    }
+  ]
+}

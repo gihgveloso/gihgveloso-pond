@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Giovanna · the pond</title>
+    <meta name="description" content="Giovanna, computer engineering student building robots, embedded things and little corners of the internet." />
+    <meta name="theme-color" content="#9cc9b8" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/pond/floor.webp" />
+  </head>
+  <body class="home">
+    <a class="skip" href="#sr-nav">skip to links</a>
+    <main>
+      <h1 class="sr-only">Giovanna</h1>
+      <p class="sr-only">hello, i'm Giovanna, a computer engineering student building robots, embedded things and little corners of the internet. A painted pond where cats take turns floating by; the links float on the water as bubbles.</p>
+      <div id="pond" class="stage"></div>
+      <nav id="pills" class="pills" aria-label="links floating on the pond"></nav>
+      <nav id="sr-nav" class="sr-only focus-show" aria-label="site">
+        <ul id="sr-list">
+          <li><button id="sr-hi" type="button">say hi</button></li>
+        </ul>
+      </nav>
+      <div id="live" class="sr-only" aria-live="polite"></div>
+    </main>
+
+    <dialog id="hi-card" class="hi-card" aria-labelledby="hi-title">
+      <p class="hi-kicker">a message in a bottle</p>
+      <h2 id="hi-title">say hi</h2>
+      <p>I'd love to hear from you, about robots, tiny electronics or anything cozy.</p>
+      <p class="hi-mail"><a id="hi-mail" href="#">email</a></p>
+      <div class="hi-actions">
+        <button id="hi-copy" type="button">copy email</button>
+        <button id="hi-close" type="button">close</button>
+      </div>
+    </dialog>
+    <noscript><p class="noscript">This pond needs JavaScript to swim. Links: resume, socials, projects, walk my path.</p></noscript>
+    <script type="module" src="/src/pond/main.ts"></script>
+  </body>
+</html>
