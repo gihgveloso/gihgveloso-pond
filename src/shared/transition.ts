@@ -41,13 +41,26 @@ export function wipeArrive() {
     data = JSON.parse(sessionStorage.getItem(KEY) || 'null');
     sessionStorage.removeItem(KEY);
   } catch {}
-  if (!data || reduced()) return;
+  const root = document.documentElement;
+  if (!data || reduced()) {
+    root.classList.remove('wiping');
+    return;
+  }
   const el = overlay();
   el.style.setProperty('--x', data.x + '%');
   el.style.setProperty('--y', data.y + '%');
   el.className = 'full';
-  requestAnimationFrame(() => requestAnimationFrame(() => (el.className = 'out')));
-  setTimeout(() => (el.className = ''), 900);
+  root.classList.remove('wiping'); // the head cover hands over to the real overlay
+  // reveal only once the new page has drawn, so it never flashes half-built
+  let done = false;
+  const reveal = () => {
+    if (done) return;
+    done = true;
+    el.className = 'out';
+    setTimeout(() => (el.className = ''), 900);
+  };
+  addEventListener('pond:ready', reveal, { once: true });
+  setTimeout(reveal, 2500);
 }
 
 // make every same-site link on the page use the wipe
@@ -67,5 +80,6 @@ addEventListener('pageshow', (e) => {
   if ((e as PageTransitionEvent).persisted) {
     const el = document.getElementById('wipe');
     if (el) el.className = '';
+    document.documentElement.classList.remove('wiping');
   }
 });

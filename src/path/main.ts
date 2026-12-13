@@ -166,7 +166,7 @@ async function boot() {
     kitten.scale.set(ks / kitten.texture.height);
     kitShadow.scale.copyFrom(kitten.scale);
     // tall page so scrolling drives the walk
-    (document.getElementById('scroller') as HTMLDivElement).style.height = `${(N + 0.6) * (hz ? 70 : 60) + 100}vh`;
+    (document.getElementById('scroller') as HTMLDivElement).style.height = `${(N + 0.6) * (hz ? 36 : 32) + 100}vh`;
     for (const f of school.fish) f.length = stoneSize * ((f as any).__ratio ?? 0.7) * 1.1;
   };
   layout();
@@ -219,13 +219,13 @@ async function boot() {
     const t = time;
     const w = W(), h = H();
     const hz = horizontal();
-    shown += (progress - shown) * Math.min(1, dt * (reduced ? 20 : 7));
+    shown += (progress - shown) * Math.min(1, dt * 16);
 
     // where is the kitten: sits on a stone, then hops to the next one
     const sAll = shown * N; // 0..N (N = the ring)
     const i = Math.min(Math.floor(sAll), N - 1);
     const f = sAll - i;
-    const hopF = clamp((f - 0.45) / 0.55, 0, 1);
+    const hopF = clamp((f - 0.3) / 0.6, 0, 1);
     const e = easeInOut(hopF);
     const from = stones[i];
     const to = i + 1 < N ? stones[i + 1] : { x: ringPos.x, y: ringPos.y };
@@ -236,8 +236,8 @@ async function boot() {
     // camera follows the kitten
     const tx = hz ? kx - w * 0.42 : kx - w * 0.5;
     const ty = hz ? 0 : ky - h * 0.5;
-    cam.x += (tx - cam.x) * Math.min(1, dt * 6);
-    cam.y += (ty - cam.y) * Math.min(1, dt * 6);
+    cam.x += (tx - cam.x) * Math.min(1, dt * 12);
+    cam.y += (ty - cam.y) * Math.min(1, dt * 12);
     surface.position.set(-cam.x, -cam.y);
     worldUnder.position.set(-cam.x, -cam.y);
     worldUnder2.position.set(-cam.x, -cam.y);
@@ -343,6 +343,7 @@ async function boot() {
   document.addEventListener('visibilitychange', () => (document.hidden ? app.ticker.stop() : app.ticker.start()));
   mountSoundToggle();
   hookLinks(document);
+  requestAnimationFrame(() => requestAnimationFrame(() => dispatchEvent(new Event('pond:ready'))));
   if (import.meta.env.DEV || location.search.includes('debug')) (window as any).__path = {
     go: (p: number) => {
       const max = document.documentElement.scrollHeight - innerHeight;

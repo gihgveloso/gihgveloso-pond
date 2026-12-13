@@ -177,7 +177,7 @@ async function boot() {
     nameShadow.position.set(w / 2 + size * 0.02, cy + size * 0.035);
     const hs = clamp(size * 0.24, 24, 58);
     for (const t of [hello, helloShadow]) t.style.fontSize = hs;
-    hello.position.set(w / 2, cy - size * 0.58);
+    hello.position.set(w / 2, cy - size * 0.46);
     hello.rotation = -0.03;
     helloShadow.position.set(hello.x + 2, hello.y + 4);
     helloShadow.rotation = hello.rotation;
@@ -313,9 +313,9 @@ async function boot() {
       pool_.set(d.id, c);
       wireCat(c);
       if (d.kind === 'water') {
-        c.bobAmp = 0.03;
+        c.bobAmp = 0.02;
         c.bobFreq = 2.4;
-        c.drift = 7;
+        c.drift = 3;
         c.heightAboveFloor = 0.8;
       }
     }
@@ -358,7 +358,7 @@ async function boot() {
     if (!d) return null;
     const c = getCat(d);
     lastSeen[d.id] = time;
-    c.life = reduced ? rand(45, 70) : rand(20, 34);
+    c.life = rand(60, 90);
     c.extra = false;
     c.bubble = bubble;
     active.push(c);
@@ -572,7 +572,7 @@ async function boot() {
   // ---------- night extras
   const glowTex = radialTexture(64, [[0, 'rgba(255,250,200,1)'], [0.35, 'rgba(230,255,170,0.55)'], [1, 'rgba(200,255,150,0)']]);
   const fireflies: { s: Sprite; x: number; y: number; seed: number }[] = [];
-  for (let i = 0; i < (small ? 10 : 18); i++) {
+  for (let i = 0; i < (small ? 6 : 14); i++) {
     const s = new Sprite(glowTex);
     s.anchor.set(0.5);
     s.blendMode = 'add';
@@ -662,7 +662,7 @@ async function boot() {
   ];
   loadInto(second).then(() => {
     // fish
-    const koiN = small ? 5 : 8, goldN = small ? 2 : 3, bettaN = small ? 1 : 2;
+    const koiN = small ? 4 : 8, goldN = small ? 1 : 3, bettaN = small ? 1 : 2;
     for (let i = 0; i < koiN; i++) {
       const smallKoi = i >= koiN - 2;
       const ratio = smallKoi ? 0.5 : 0.7;
@@ -691,11 +691,21 @@ async function boot() {
     };
     for (let i = 0; i < (small ? 2 : 3); i++) {
       const f = mk('pad' + i, 'pad', 1, rand(0.85, 1.15));
-      f.drift = 2.5;
+      f.drift = 0.3;
+      f.rockAmp = 0.005;
+      f.rotDrift = 0.03;
+      f.collide = false;
+      (f as any).__pad = i;
+      const hm = small ? [[0.14, 0.64], [0.84, 0.36]] : [[0.17, 0.44], [0.86, 0.6], [0.62, 0.87]];
+      f.x = hm[i % hm.length][0] * W();
+      f.y = hm[i % hm.length][1] * H();
       f.heightAboveFloor = 1.2;
     }
     for (let i = 0; i < 2; i++) {
       const f = mk('lotus' + i, 'lotus', 3);
+      f.drift = 0.8;
+      f.rockAmp = 0.01;
+      f.rotDrift = 0.05;
       f.sprite.eventMode = 'static';
       f.sprite.cursor = 'pointer';
       f.sprite.on('pointerdown', (e) => {
@@ -714,26 +724,31 @@ async function boot() {
         }
       });
     }
-    for (let i = 0; i < (small ? 4 : 6); i++) {
+    for (let i = 0; i < (small ? 2 : 4); i++) {
       const f = mk(petalNames[i], 'petal', 2, rand(0.8, 1.2));
       f.collide = false;
       f.rings = 0;
-      f.drift = 7;
+      f.drift = 1.2;
+      f.rotDrift = 0.1;
       f.heightAboveFloor = 1.1;
     }
     for (let i = 0; i < (small ? 1 : 2); i++) {
       const f = mk('duck' + i, 'duck', 6);
-      f.bobAmp = 0.05;
-      f.bobFreq = 2.1;
-      f.rockAmp = 0.12;
-      f.drift = 5;
+      f.bobAmp = 0.015;
+      f.bobFreq = 1.2;
+      f.rockAmp = 0.03;
+      f.drift = 1.2;
+      f.rotDrift = 0.1;
     }
     const boat = mk('boat', 'boat', 5);
-    boat.rockAmp = 0.08;
-    boat.drift = 6;
+    boat.rockAmp = 0.02;
+    boat.drift = 1.2;
+    boat.rotDrift = 0.1;
     const bottle = mk('bottle', 'bottle', 7);
-    bottle.bobAmp = 0.04;
-    bottle.rockAmp = 0.14;
+    bottle.bobAmp = 0.012;
+    bottle.rockAmp = 0.03;
+    bottle.drift = 1.2;
+    bottle.rotDrift = 0.1;
     bottle.sprite.eventMode = 'static';
     bottle.sprite.cursor = 'pointer';
     bottle.sprite.on('pointerdown', (e) => {
@@ -744,8 +759,11 @@ async function boot() {
       openCard();
     });
     // lanterns: float only at night
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (small ? 2 : 3); i++) {
       const f = mk('lantern' + i, 'lantern', 8);
+      f.drift = 0.8;
+      f.rockAmp = 0.02;
+      f.rotDrift = 0.05;
       f.alphaMul = 0;
       f.collide = false;
       const halo = new Sprite(lanternHalo);
@@ -762,7 +780,7 @@ async function boot() {
       foliage.push(s);
     }
     // plants on the floor
-    for (let i = 0; i < (small ? 4 : 6); i++) {
+    for (let i = 0; i < (small ? 3 : 6); i++) {
       const p = new Sprite(tex['plant' + (i % 4)]);
       p.anchor.set(0.5);
       p.rotation = rand(-0.6, 0.6);
@@ -771,6 +789,7 @@ async function boot() {
     }
     layout();
     document.body.classList.add('ready');
+    dispatchEvent(new Event('pond:ready'));
   }).catch((e) => console.error('second wave failed', e?.message));
 
   // ---------- frame loop
@@ -901,7 +920,7 @@ async function boot() {
           const s = slots.find((x) => x.cat === c);
           if (s) {
             s.cat = null;
-            s.wait = rand(3, 7);
+            s.wait = rand(4, 8);
           }
         }
       } else if (c.state === 'leaving') {
@@ -972,7 +991,13 @@ async function boot() {
       }
       if (f.kind !== 'petal') f.sprite.tint = f.kind === 'lantern' ? 0xffffff : palette.cat;
       f.extraScale += (1 - f.extraScale) * Math.min(1, dt * 5);
-      if (f.kind !== 'petal') keepClear(f, dt, true);
+      const padI = (f as any).__pad;
+      if (padI !== undefined) {
+        const homes = small ? [[0.14, 0.64], [0.84, 0.36]] : [[0.17, 0.44], [0.86, 0.6], [0.62, 0.87]];
+        const [hx, hy] = homes[padI % homes.length];
+        f.vx += ((hx * W() - f.x) * 0.8 - f.vx) * Math.min(1, dt * 1.5);
+        f.vy += ((hy * H() - f.y) * 0.8 - f.vy) * Math.min(1, dt * 1.5);
+      } else if (f.kind !== 'petal') keepClear(f, dt, true);
       f.update(dt, t, b, reduced);
     }
     const inView = (f: Float) => f.x > 0 && f.x < W() && f.y > 0 && f.y < H();
@@ -1035,9 +1060,9 @@ async function boot() {
 
     // falling petals (not with reduced motion)
     if (!reduced) {
-      nextPetal -= dt;
+      if (!small) nextPetal -= dt;
       if (nextPetal < 0) {
-        nextPetal = rand(6, 13);
+        nextPetal = rand(16, 28);
         dropPetal(false);
       }
       if (rose > 0.5) {
@@ -1066,7 +1091,8 @@ async function boot() {
         const f = new Float(p.tex, size, p.x, p.y, 'petal');
         f.collide = false;
         f.rings = 0;
-        f.drift = 7;
+        f.drift = 1.2;
+        f.rotDrift = 0.1;
         f.rot = p.rot;
         (f as any).__s = 1;
         (f as any).__life = 40;

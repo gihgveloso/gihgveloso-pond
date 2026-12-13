@@ -39,7 +39,7 @@ Everything below the surface goes through one refraction filter, so floating thi
 
 ## the cats take turns
 
-At most 3 cats are on the pond at once (2 on phones). The three most important links (walk my path, projects, resume) always travel with a cat; the others float on their own as bubbles.
+At most 3 cats are on the pond at once (2 on phones). The three most important links (walk my path, projects, résumé) always travel with a cat; the others float on their own as bubbles.
 
 - ring cats (black, white, orange, calico, gray, siamese) drift in from the nearest edge on their pool floats, stay a while, then drift away
 - water cats (paddling, diving, floating on its back, lily pad hat, peeking) rise up from under the water, hang around, then sink back

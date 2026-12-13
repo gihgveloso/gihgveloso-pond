@@ -22,6 +22,7 @@ export class Float {
   bobFreq = 1.2;
   rockAmp = 0.03;
   drift = 4; // px/s of random wander
+  rotDrift = 0.25; // how much it turns on its own
   collide = true;
   rings = 1; // ripple rings drawn around it
   heightAboveFloor = 1.25;
@@ -74,7 +75,7 @@ export class Float {
     this.vy *= 1 - dt * 0.35;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
-    this.rotV += Math.sin(t * 0.2 + this.seed) * 0.002 * k;
+    this.rotV += Math.sin(t * 0.2 + this.seed) * 0.002 * k * this.rotDrift;
     this.rotV *= 1 - dt * 0.8;
     this.rot += this.rotV * dt * 10;
     // soft edges: bounce back in
@@ -181,9 +182,10 @@ export class Cat extends Float {
   constructor(tex: Texture, tailTex: Texture | undefined, size: number, x: number, y: number, data: CatData) {
     super(tex, size, x, y, 'cat');
     this.data = data;
-    this.bobAmp = 0.015;
-    this.rockAmp = 0.05;
-    this.drift = 6;
+    this.bobAmp = 0.012;
+    this.rockAmp = 0.025;
+    this.drift = 2.5;
+    this.rotDrift = 0.5;
     this.rings = 2;
     this.heightAboveFloor = 1.35;
     this.rot = rand(-0.3, 0.3);
@@ -354,7 +356,7 @@ export class Bubble extends Float {
     this.el = el;
     this.sprite.visible = false;
     this.shadow.visible = false;
-    this.drift = 3.5;
+    this.drift = 1.2;
     this.rings = 1;
     this.bobAmp = 0;
     this.rockAmp = 0;

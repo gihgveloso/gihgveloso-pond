@@ -6,4 +6,5 @@ import './simple.css';
 import { hookLinks, wipeArrive } from './transition';
 
 wipeArrive();
+dispatchEvent(new Event('pond:ready'));
 hookLinks(document);
