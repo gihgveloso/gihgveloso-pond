@@ -137,7 +137,7 @@ export function collideFloats(fs: Float[]) {
 export type CatData = {
   id: string;
   tex: string;
-  kind: 'ring' | 'water'; // ring cats drift in on their floats, water cats rise up and sink back
+  kind: 'ring' | 'water' | 'drift'; // ring cats float in, water cats pop up and sink, drift cats pass by from the side
   scale?: number; // display size, fraction of the ring size
   tail?: string;
   tailAt?: [number, number]; // tail base, fraction of sprite (0..1)

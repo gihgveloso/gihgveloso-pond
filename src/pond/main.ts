@@ -364,7 +364,7 @@ async function boot() {
   function nextCat(): CatData | null {
     const live = active.filter((c) => c.state !== 'gone' && !c.extra);
     const rings = live.filter((c) => c.data.kind === 'ring').length;
-    const swimmers = live.filter((c) => c.data.kind === 'water').length;
+    const swimmers = live.filter((c) => c.data.kind !== 'ring').length;
     const avail = CATS.filter((d) => !active.some((c) => c.data.id === d.id) && tex[d.tex] &&
       (d.kind === 'ring' ? rings < MAX_RING : swimmers < MAX_WATER && night < 0.5));
     if (!avail.length) return null;
@@ -398,11 +398,21 @@ async function boot() {
     if (!d) return null;
     const c = getCat(d);
     lastSeen[d.id] = time;
-    c.life = d.kind === 'water' ? rand(9, 15) : rand(25, 40); // swimmers peek up briefly, then sink back
+    // swimmers pop up for a moment and sink; the sleepy one floats by briefly; ring cats stay longer
+    c.life = d.kind === 'water' ? rand(2.5, 4.5) : d.kind === 'drift' ? rand(5, 8) : rand(25, 40);
     c.extra = false;
     c.bubble = bubble;
     active.push(c);
-    if (d.kind === 'ring' && !at) {
+    if (d.kind === 'drift' && !at) {
+      // floats in from a side edge on its back, stays near that side, then drifts out again
+      const left = Math.random() < 0.5;
+      const y = rand(H() * 0.2, H() * 0.8);
+      c.x = left ? -c.size : W() + c.size;
+      c.y = y;
+      c.state = 'entering';
+      c.appear = 1;
+      c.target = { x: left ? W() * 0.16 : W() * 0.84, y };
+    } else if (d.kind === 'ring' && !at) {
       // drifts in from the nearest edge on its float
       const target = bubble ? beside(bubble, c) : randomSpot(c.r);
       const e = edgePoint(target.x, target.y, c.size);
@@ -431,7 +441,7 @@ async function boot() {
     }
     c.target = null;
     c.hoverTarget = 0;
-    if (c.data.kind === 'ring' && !c.extra) {
+    if (c.data.kind !== 'water' && !c.extra) {
       c.state = 'leaving';
       const e = edgePoint(c.x, c.y, c.size * 1.3);
       c.target = { x: e.x, y: e.y };
@@ -470,14 +480,17 @@ async function boot() {
   app.stage.eventMode = 'static';
   app.stage.hitArea = screenRect;
   let lastTrail = { x: -999, y: -999, t: 0 };
+  const trail: { x: number; y: number; t: number }[] = [];
   app.stage.on('globalpointermove', (e) => {
     pointer = { x: e.global.x, y: e.global.y };
     // the water follows the cursor (or a dragging finger): a soft refraction trail with faint rings
     const moved = Math.hypot(e.global.x - lastTrail.x, e.global.y - lastTrail.y);
-    if (moved > (small ? 26 : 18) && time - lastTrail.t > 0.06) {
+    if (moved > (small ? 16 : 12) && time - lastTrail.t > 0.03) {
       lastTrail = { x: e.global.x, y: e.global.y, t: time };
-      refract.addRipple(e.global.x, e.global.y, reduced ? 1.5 : 4, true);
-      if (!reduced && Math.random() < 0.7) rings.push({ x: e.global.x, y: e.global.y, t: 0, s: 0.18, wake: true });
+      // the cursor draws a path on the water: a soft wake that widens and fades behind it
+      trail.push({ x: e.global.x, y: e.global.y, t: 0 });
+      if (trail.length > 60) trail.shift();
+      if (trail.length % 3 === 0) refract.addRipple(e.global.x, e.global.y, reduced ? 1 : 2, true);
       school.scare(e.global.x, e.global.y, ring * 0.5, true); // fish just drift aside, no dart
     }
     if (drag && e.pointerId === drag.id) {
@@ -890,7 +903,7 @@ async function boot() {
     if (pointer) {
       const sp = Math.hypot(pointer.x - lastPointer.x, pointer.y - lastPointer.y) / Math.max(dt, 1e-3);
       lastPointer = { ...pointer };
-      lensK += (clamp(sp / 500, 0.25, 1) * (reduced ? 1.5 : 4.5) - lensK) * Math.min(1, dt * 4);
+      lensK = 0; void sp; // no swirl under the cursor, the wake path does the work
       (refract.u.uPointer as Float32Array).set([pointer.x, pointer.y, ring * 0.55, lensK]);
     }
     for (const l of waterLinks) {
@@ -972,7 +985,7 @@ async function boot() {
           if (c.bubble) c.bubble.carrier = c;
         }
       } else if (c.state === 'rising') {
-        c.appear = Math.min(1, c.appear + dt / (reduced ? 3 : 2.2));
+        c.appear = Math.min(1, c.appear + dt / (reduced ? 1.2 : 0.55)); // pops up fast
         if (c.appear >= 1) {
           c.state = 'present';
           splash(c.x, c.y, 0.8);
@@ -982,7 +995,7 @@ async function boot() {
       } else if (c.state === 'present') {
         const held = c.hover > 0.5 || c.dragging || (c.bubble && (c.bubble.el.classList.contains('open') || document.activeElement === c.bubble.el));
         if (!held && !isMember) c.life -= dt;
-        if (night > 0.5 && c.data.kind === 'water') c.life = Math.min(c.life, 1.5); // swimmers go to bed at night
+        if (night > 0.5 && c.data.kind !== 'ring') c.life = Math.min(c.life, 1.5); // swimmers go to bed at night
         if (c.life <= 0) {
           leave(c);
           const s = slots.find((x) => x.cat === c);
@@ -994,7 +1007,7 @@ async function boot() {
       } else if (c.state === 'leaving') {
         if (c.x < -c.size || c.x > W() + c.size || c.y < -c.size || c.y > H() + c.size) gone(c);
       } else if (c.state === 'sinking') {
-        c.appear = Math.max(0, c.appear - dt / (reduced ? 2.6 : 1.8));
+        c.appear = Math.max(0, c.appear - dt / (reduced ? 1.2 : 0.6)); // and ducks back down fast
         if (c.appear <= 0) gone(c);
       }
       if (c.state === 'gone') continue;
@@ -1084,6 +1097,27 @@ async function boot() {
 
     // ripple rings: around floating things and from taps
     ringG.clear();
+    // the wake path left by the cursor: a centre line plus two edges that spread apart as it ages
+    {
+      const LIFE = 2.4;
+      for (const p of trail) p.t += dt;
+      while (trail.length && trail[0].t > LIFE) trail.shift();
+      const col = lerpColor(0xfffaf0, 0xcfe6ff, night);
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1], b2 = trail[i];
+        const age = b2.t / LIFE;
+        const dx = b2.x - a.x, dy = b2.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        const spread = 3 + age * 22;
+        const al = (1 - age) * (1 - age);
+        ringG.moveTo(a.x, a.y).lineTo(b2.x, b2.y).stroke({ width: 4 + age * 6, color: col, alpha: al * 0.3, cap: 'round' });
+        for (const sgn of [-1, 1]) {
+          ringG.moveTo(a.x + nx * spread * sgn, a.y + ny * spread * sgn).lineTo(b2.x + nx * spread * sgn, b2.y + ny * spread * sgn)
+            .stroke({ width: 1.8, color: col, alpha: al * 0.55, cap: 'round' });
+        }
+      }
+    }
     const ringCol = lerpColor(0xfffaf0, 0xcfe6ff, night);
     for (const f of floats) {
       if (!f.rings || f.alphaMul < 0.05) continue;

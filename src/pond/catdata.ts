@@ -12,7 +12,7 @@ export const CATS: CatData[] = [
   { id: 'gray', tex: 'cat_gray', kind: 'ring', tail: 'tail4', tailAt: [0.33, 0.66], tailAngle: 160, tailLen: 0.38, eyes: [[0.39, 0.385], [0.574, 0.343]], eyeR: 0.017, fur: 0xd9d2d4 },
   { id: 'siamese', tex: 'cat_siamese', kind: 'ring', tail: 'tail5', tailAt: [0.66, 0.62], tailAngle: 28, tailLen: 0.38, eyes: [[0.423, 0.433], [0.59, 0.433]], eyeR: 0.017, fur: 0x8f6a55 },
   { id: 'paddle', tex: 'cat_paddle', kind: 'water', scale: 0.5 },
-  { id: 'backfloat', tex: 'cat_backfloat', kind: 'water', scale: 0.82, asleep: true },
+  { id: 'backfloat', tex: 'cat_backfloat', kind: 'drift', scale: 0.82, asleep: true },
   { id: 'padhat', tex: 'cat_padhat', kind: 'water', scale: 0.56 },
   { id: 'peek', tex: 'cat_peek', kind: 'water', scale: 0.46 },
 ];
