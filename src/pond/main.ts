@@ -143,6 +143,7 @@ async function boot() {
 
   // ---------- sizes
   let ring = 160;
+  let linksReady = false;
   const measure = () => {
     const a = Math.sqrt(W() * H());
     ring = clamp(a * 0.155, small ? 84 : 96, 210);
@@ -215,6 +216,7 @@ async function boot() {
     for (const f of school.fish) f.length = ring * ((f as any).__ratio ?? 0.7);
     layoutFoliage();
     layoutPlants();
+    if (linksReady) layoutLinks();
   };
 
   const corners = () => [[0, 0], [W(), 0], [0, H()], [W(), H()]];
@@ -267,51 +269,82 @@ async function boot() {
   measure();
   layout();
 
-  // ---------- the links: bubbles floating on the water (real links, keyboard reachable)
-  const bubbleHost = document.getElementById('pills')!;
-  const linkOrder = [...CARRIED, ...Object.keys(LINKS).filter((k) => !CARRIED.includes(k))];
-  for (const key of linkOrder) {
+  // ---------- the links: written on the pond floor under the title, refracted by the water.
+  // Each word has a real (invisible) link laid over it, so it can be clicked, tabbed to and read aloud.
+  const linkHost = document.getElementById('pills')!;
+  type WaterLink = { key: string; t: Text; sh: Text; a: HTMLAnchorElement; hot: number; hotT: number; lastRipple: number };
+  const waterLinks: WaterLink[] = Object.keys(LINKS).map((key) => {
     const link: CatLink = LINKS[key];
+    const style = { fontFamily: 'Instrument Serif', fontStyle: 'italic' as const, fontSize: 30, fill: 0xfff8ec };
+    const t = new Text({ text: link.label, style, resolution: 2 });
+    const sh = new Text({ text: link.label, style: { ...style, fill: 0x214a43 }, resolution: 2 });
+    t.anchor.set(0.5);
+    sh.anchor.set(0.5);
+    textL.addChild(t);
+    shadowWrap.addChild(sh);
     const a = document.createElement('a');
-    a.className = 'bubble';
+    a.className = 'water-link';
     a.href = link.href;
-    a.innerHTML = `<span class="b-skin" aria-hidden="true"></span><span class="b-txt">${link.label}</span>`;
+    a.textContent = link.label;
     if (link.external) {
       a.target = '_blank';
       a.rel = 'noopener';
     } else a.dataset.wipe = '';
-    bubbleHost.appendChild(a);
-    const d = bubbleSize(link.label);
-    const sp = randomSpot(d * 0.6);
-    const b = new Bubble(link, d, sp.x, sp.y, CARRIED.includes(key), a);
-    b.collide = true;
-    addFloat(b, 30);
-    bubbles.push(b);
-    const hot = (v: number) => () => { if (b.carrier) b.carrier.hoverTarget = v; };
-    a.addEventListener('focus', hot(1));
-    a.addEventListener('blur', hot(0));
-    a.addEventListener('mouseenter', hot(1));
-    a.addEventListener('mouseleave', hot(0));
+    linkHost.appendChild(a);
+    const wl: WaterLink = { key, t, sh, a, hot: 0, hotT: 0, lastRipple: 0 };
+    a.addEventListener('mouseenter', () => (wl.hotT = 1));
+    a.addEventListener('mouseleave', () => (wl.hotT = 0));
+    a.addEventListener('focus', () => (wl.hotT = 1));
+    a.addEventListener('blur', () => (wl.hotT = 0));
     a.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      a.classList.add('pop');
-      ripple(b.x, b.y, 0.7);
+      splash(t.x, t.y, 0.9);
       sound.plop(0.9);
-      setTimeout(() => a.classList.remove('pop'), 900);
     });
+    return wl;
+  });
+  hookLinks(linkHost);
+  function layoutLinks() {
+    const w = W();
+    const size = clamp(name.style.fontSize as number * 0.15, 19, 32);
+    for (const l of waterLinks) for (const t of [l.t, l.sh]) t.style.fontSize = size;
+    const gap = size * 1.5;
+    const widths = waterLinks.map((l) => l.t.width);
+    const total = widths.reduce((x, y) => x + y, 0) + gap * (waterLinks.length - 1);
+    const rows = total > w * 0.88 ? [waterLinks.slice(0, 2), waterLinks.slice(2)] : [waterLinks];
+    let y = tag.y + tag.height / 2 + size * 1.5;
+    for (const row of rows) {
+      const rw = row.reduce((x, l) => x + l.t.width, 0) + gap * (row.length - 1);
+      let x = w / 2 - rw / 2;
+      for (const l of row) {
+        const cx = x + l.t.width / 2;
+        l.t.position.set(cx, y);
+        l.sh.position.set(cx + 1, y + 3);
+        const pad = 10;
+        Object.assign(l.a.style, {
+          left: `${cx - l.t.width / 2 - pad}px`, top: `${y - l.t.height / 2 - pad / 2}px`,
+          width: `${l.t.width + pad * 2}px`, height: `${l.t.height + pad}px`,
+        });
+        x += l.t.width + gap;
+      }
+      y += size * 1.6;
+    }
+    // keep cats and floating things off the links too
+    titleRect.h = y - titleRect.y;
   }
-  hookLinks(bubbleHost);
+  layoutLinks();
+  linksReady = true;
 
   // ---------- the cats take turns
   const clickedCats = new Set<string>();
   const lastSeen: Record<string, number> = {};
   let finaleUntil = 0;
-  const slots = bubbles.filter((b) => b.important).map((b, i) => ({ bubble: b, cat: null as Cat | null, wait: 0.4 + i * 2.2 }));
+  const slots = [0, 1, 2].map((i) => ({ bubble: null as Bubble | null, cat: null as Cat | null, wait: 0.4 + i * 2.5 }));
 
   function getCat(d: CatData) {
     let c = pool_.get(d.id);
     if (!c) {
-      c = new Cat(tex[d.tex], d.tail ? tex[d.tail] : undefined, ring * (d.scale ?? 1), -999, -999, d);
+      c = new Cat(tex[d.tex], undefined, ring * (d.scale ?? 1), -999, -999, d); // no separate tails: they looked odd
       addFloat(c, 20 + pool_.size);
       pool_.set(d.id, c);
       wireCat(c);
@@ -365,13 +398,13 @@ async function boot() {
     if (!d) return null;
     const c = getCat(d);
     lastSeen[d.id] = time;
-    c.life = rand(60, 90);
+    c.life = d.kind === 'water' ? rand(9, 15) : rand(25, 40); // swimmers peek up briefly, then sink back
     c.extra = false;
     c.bubble = bubble;
     active.push(c);
     if (d.kind === 'ring' && !at) {
       // drifts in from the nearest edge on its float
-      const target = bubble ? beside(bubble, c) : { x: W() / 2, y: H() / 2 };
+      const target = bubble ? beside(bubble, c) : randomSpot(c.r);
       const e = edgePoint(target.x, target.y, c.size);
       c.x = e.x;
       c.y = e.y;
@@ -431,6 +464,8 @@ async function boot() {
 
   // ---------- pointer handling
   let pointer: { x: number; y: number } | null = null;
+  let lastPointer = { x: 0, y: 0 };
+  let lensK = 0;
   let drag: { cat: Cat; id: number; sx: number; sy: number; moved: boolean; lastWake: number } | null = null;
   app.stage.eventMode = 'static';
   app.stage.hitArea = screenRect;
@@ -441,8 +476,8 @@ async function boot() {
     const moved = Math.hypot(e.global.x - lastTrail.x, e.global.y - lastTrail.y);
     if (moved > (small ? 26 : 18) && time - lastTrail.t > 0.06) {
       lastTrail = { x: e.global.x, y: e.global.y, t: time };
-      refract.addRipple(e.global.x, e.global.y, reduced ? 1 : 2.2, true);
-      if (!reduced && Math.random() < 0.45) rings.push({ x: e.global.x, y: e.global.y, t: 0, s: 0.18, wake: true });
+      refract.addRipple(e.global.x, e.global.y, reduced ? 1.5 : 4, true);
+      if (!reduced && Math.random() < 0.7) rings.push({ x: e.global.x, y: e.global.y, t: 0, s: 0.18, wake: true });
       school.scare(e.global.x, e.global.y, ring * 0.5, true); // fish just drift aside, no dart
     }
     if (drag && e.pointerId === drag.id) {
@@ -851,6 +886,23 @@ async function boot() {
     (refract.u.uGlintColor as Float32Array).set(hexToRgb(palette.glintC));
     refract.u.uStrength = reduced ? 1.2 : 2.2;
     refract.update(dt, reduced ? t * 0.4 : t);
+    // the water under the cursor swirls a little, more when the cursor moves fast
+    if (pointer) {
+      const sp = Math.hypot(pointer.x - lastPointer.x, pointer.y - lastPointer.y) / Math.max(dt, 1e-3);
+      lastPointer = { ...pointer };
+      lensK += (clamp(sp / 500, 0.25, 1) * (reduced ? 1.5 : 4.5) - lensK) * Math.min(1, dt * 4);
+      (refract.u.uPointer as Float32Array).set([pointer.x, pointer.y, ring * 0.55, lensK]);
+    }
+    for (const l of waterLinks) {
+      l.hot += (l.hotT - l.hot) * Math.min(1, dt * 6);
+      l.t.scale.set(1 + 0.08 * l.hot);
+      l.t.tint = lerpColor(0xffffff, 0xfff1b8, l.hot);
+      if (l.hotT > 0.5 && time - l.lastRipple > (reduced ? 1.2 : 0.45)) {
+        l.lastRipple = time;
+        refract.addRipple(l.t.x + rand(-l.t.width / 3, l.t.width / 3), l.t.y, 3, true);
+        rings.push({ x: l.t.x, y: l.t.y, t: 0, s: 0.3, wake: true });
+      }
+    }
     moon.alpha = 0.35 + 0.6 * night;
     moonGlow.alpha = 0.15 + 0.7 * night;
     moon.tint = lerpColor(0xfff9ea, 0xf4f8ff, night);
@@ -1166,6 +1218,28 @@ async function boot() {
   document.addEventListener('visibilitychange', () => (document.hidden ? app.ticker.stop() : app.ticker.start()));
 
   mountSoundToggle();
+  // an obvious day / night switch (the moon's reflection still works too)
+  const nb = document.createElement('button');
+  nb.className = 'night-toggle';
+  const paintNb = () => {
+    const isNight = nightT > 0;
+    nb.setAttribute('aria-pressed', String(isNight));
+    nb.innerHTML = isNight
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7" fill="none"/></svg><span>day</span>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.8A8 8 0 0 1 9.2 4.5a8 8 0 1 0 10.3 10.3z"/></svg><span>night</span>';
+    nb.setAttribute('aria-label', isNight ? 'switch to day' : 'switch to night');
+  };
+  nb.addEventListener('click', (e) => {
+    e.stopPropagation();
+    nightT = nightT ? 0 : 1;
+    ripple(moon.x, moon.y, 0.8);
+    sound.chime();
+    announce(nightT ? 'night mode' : 'day mode');
+    paintNb();
+  });
+  moon.on('pointerdown', () => setTimeout(paintNb, 0));
+  paintNb();
+  document.body.appendChild(nb);
   // hidden nav for screen readers and keyboard users, built from the same config
   const list = document.getElementById('sr-list')!;
   for (const l of Object.values(LINKS)) {

@@ -158,3 +158,24 @@ html.wiping::after {
   content: ''; position: fixed; inset: 0; z-index: 99;
   background: radial-gradient(circle at 50% 50%, #bfe0d2 0%, #9cc9b8 45%, #7fb3a2 100%);
 }
+
+/* the links: invisible hit areas laid over the words written under the water */
+.water-link {
+  position: absolute; pointer-events: auto; color: transparent; text-decoration: none;
+  border-radius: 14px; -webkit-tap-highlight-color: transparent; cursor: pointer;
+  user-select: none;
+}
+.water-link:focus-visible { outline: 2.5px dashed rgba(255, 248, 236, 0.95); outline-offset: 2px; }
+
+/* day / night switch */
+.night-toggle {
+  position: fixed; right: 66px; bottom: 14px; z-index: 20; height: 42px; padding: 0 14px 0 11px;
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  border-radius: 999px; border: 1.5px solid rgba(120, 84, 60, 0.45); background: rgba(255, 249, 238, 0.85);
+  color: #3a4f4a; font: italic 18px var(--serif); backdrop-filter: blur(4px);
+}
+.night-toggle svg { width: 20px; height: 20px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.night-toggle svg path[fill='none'] { fill: none; }
+.night-toggle:hover { background: #fffaf0; }
+.night-toggle:focus-visible { outline: 2.5px dashed #2e4440; outline-offset: 3px; }
+body.night .night-toggle, body.night .sound-toggle { background: rgba(20, 50, 60, 0.8); color: #f1f7ff; border-color: rgba(200, 225, 255, 0.4); }

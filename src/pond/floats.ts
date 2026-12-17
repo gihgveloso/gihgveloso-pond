@@ -183,9 +183,9 @@ export class Cat extends Float {
     super(tex, size, x, y, 'cat');
     this.data = data;
     this.bobAmp = 0.012;
-    this.rockAmp = 0.025;
+    this.rockAmp = 0.012;
     this.drift = 2.5;
-    this.rotDrift = 0.5;
+    this.rotDrift = 0.08;
     this.rings = 2;
     this.heightAboveFloor = 1.35;
     this.rot = rand(-0.3, 0.3);
@@ -214,7 +214,7 @@ export class Cat extends Float {
   }
 
   startReact() {
-    const kinds: React[] = ['spin', 'splash', 'flick'];
+    const kinds: React[] = ['splash', 'flick'];
     this.react = { kind: kinds[Math.floor(Math.random() * kinds.length)], t: 0 };
     return this.react.kind;
   }
@@ -310,7 +310,7 @@ export class Cat extends Float {
       sy *= 1 + q * 0.06;
     }
     const wob = Math.sin(t * 22) * this.wobble * 0.05;
-    this.root.rotation += this.lookAngle + spin;
+    this.root.rotation += spin; // no turning toward the cursor
     this.sprite.scale.set(this.sprite.scale.y / sy * sx * (1 + wob), this.sprite.scale.y);
     this.sprite.scale.set((this.size / Math.max(this.sprite.texture.width, this.sprite.texture.height)) * sx * (1 + wob),
       (this.size / Math.max(this.sprite.texture.width, this.sprite.texture.height)) * sy * (1 - wob));
