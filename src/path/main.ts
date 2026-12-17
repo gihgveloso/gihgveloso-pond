@@ -166,7 +166,6 @@ async function boot() {
     kitten.scale.set(ks / kitten.texture.height);
     kitShadow.scale.copyFrom(kitten.scale);
     // tall page so scrolling drives the walk
-    (document.getElementById('scroller') as HTMLDivElement).style.height = `${(N + 0.6) * (hz ? 36 : 32) + 100}vh`;
     for (const f of school.fish) f.length = stoneSize * ((f as any).__ratio ?? 0.7) * 1.1;
   };
   layout();
@@ -184,14 +183,43 @@ async function boot() {
     school.add(f);
   }
 
-  // ---------- scrolling drives the kitten
+  // ---------- wheel, touchpad, touch and keys drive the kitten (no page scrolling needed)
   let progress = 0, shown = 0;
-  const readScroll = () => {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    progress = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+  const stepPx = () => (horizontal() ? 260 : 220); // how much scrolling moves one stone
+  const nudge = (px: number) => {
+    progress = clamp(progress + px / (stepPx() * N), 0, 1);
   };
-  addEventListener('scroll', readScroll, { passive: true });
-  readScroll();
+  addEventListener('wheel', (e) => {
+    if ((e.target as HTMLElement)?.closest?.('a, button')) return;
+    e.preventDefault();
+    const k = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
+    // vertical scroll and sideways touchpad swipes both walk the path
+    nudge((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * k);
+  }, { passive: false });
+  let touchY = 0, touchX = 0;
+  addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; touchX = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if ((e.target as HTMLElement)?.closest?.('a, button')) return;
+    const t0 = e.touches[0];
+    const dy = touchY - t0.clientY, dx = touchX - t0.clientX;
+    touchY = t0.clientY;
+    touchX = t0.clientX;
+    e.preventDefault();
+    nudge((Math.abs(dy) >= Math.abs(dx) ? dy : dx) * 1.6);
+  }, { passive: false });
+  addEventListener('keydown', (e) => {
+    const fwd = ['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(e.key);
+    const back = ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key);
+    if (!fwd && !back && e.key !== 'Home' && e.key !== 'End') return;
+    if ((e.target as HTMLElement)?.closest?.('a, button') && e.key === ' ') return;
+    e.preventDefault();
+    if (e.key === 'Home') progress = 0;
+    else if (e.key === 'End') progress = 1;
+    else {
+      const stone = Math.round(progress * N) + (fwd ? 1 : -1);
+      progress = clamp(stone / N, 0, 1);
+    }
+  });
 
   const cam = { x: 0, y: 0 };
   const back = document.getElementById('back')!;
@@ -346,11 +374,10 @@ async function boot() {
   requestAnimationFrame(() => requestAnimationFrame(() => dispatchEvent(new Event('pond:ready'))));
   if (import.meta.env.DEV || location.search.includes('debug')) (window as any).__path = {
     go: (p: number) => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      scrollTo(0, p * max);
       progress = p;
       shown = p;
     },
+    progress: () => progress,
   };
 }
 

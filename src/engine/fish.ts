@@ -119,7 +119,7 @@ export class Fish {
         let tz: number;
         if (this.small) tz = r < 0.45 ? Z.mid : Z.shallow;
         else tz = r < 0.5 ? Z.deep : Z.mid;
-        if (tz === Z.shallow && this.targetZ !== Z.shallow && shallowCount() >= 2) tz = Z.mid;
+        if (tz === Z.shallow && this.targetZ !== Z.shallow && shallowCount() >= 3) tz = Z.mid;
         this.targetZ = tz;
       }
       const dz = this.targetZ - this.z;

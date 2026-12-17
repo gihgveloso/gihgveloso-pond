@@ -79,7 +79,7 @@ export class Float {
     this.rotV *= 1 - dt * 0.8;
     this.rot += this.rotV * dt * 10;
     // soft edges: bounce back in
-    const m = this.kind === 'cat' ? this.r * 1.02 : this.kind === 'bubble' ? this.r * 1.0 : this.r * 0.75;
+    const m = this.kind === 'cat' ? this.r * 1.02 : this.kind === 'bubble' ? this.size * 0.56 : this.r * 0.75;
     if (this.x < b.x + m) { this.x = b.x + m; this.vx = Math.abs(this.vx) * 0.6 + 2; }
     if (this.x > b.x + b.w - m) { this.x = b.x + b.w - m; this.vx = -Math.abs(this.vx) * 0.6 - 2; }
     if (this.y < b.y + m) { this.y = b.y + m; this.vy = Math.abs(this.vy) * 0.6 + 2; }
@@ -365,7 +365,7 @@ export class Bubble extends Float {
 
   setSize(size: number) {
     this.size = size;
-    this.r = size * 0.52;
+    this.r = size * 0.42;
   }
 
   render(t: number, reduced: boolean) {
@@ -373,6 +373,7 @@ export class Bubble extends Float {
     this.root.rotation = 0;
     const d = this.size;
     this.el.style.setProperty('--d', d.toFixed(0) + 'px');
-    this.el.style.transform = `translate3d(${(this.x - d / 2).toFixed(1)}px, ${(this.y - d / 2).toFixed(1)}px, 0)`;
+    const tilt = Math.sin(this.seed) * 4 + Math.sin(t * 0.8 + this.seed) * (reduced ? 0 : 1.5);
+    this.el.style.transform = `translate3d(${(this.x - d / 2).toFixed(1)}px, ${(this.y - 22).toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
   }
 }

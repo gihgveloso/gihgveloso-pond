@@ -14,7 +14,7 @@ vec4 filterVertexPosition(void){
 vec2 filterTextureCoord(void){ return aPosition * (uOutputFrame.zw * uInputSize.zw); }
 void main(void){ gl_Position = filterVertexPosition(); vTextureCoord = filterTextureCoord(); }`;
 
-export const MAX_RIPPLES = 8;
+export const MAX_RIPPLES = 16; // 0-7 taps, 8-15 the soft trail behind the cursor
 
 // Refraction of everything under the surface: slow wobble plus tap ripples, plus soft sun glints.
 const refractFrag = `precision highp float;
@@ -124,9 +124,16 @@ export class RefractionFilter extends Filter {
   get u() {
     return this.resources.waterUniforms.uniforms;
   }
-  addRipple(x: number, y: number, amp = 7) {
-    const i = this.next;
-    this.next = (this.next + 1) % MAX_RIPPLES;
+  private nextTrail = 8;
+  addRipple(x: number, y: number, amp = 7, trail = false) {
+    let i: number;
+    if (trail) {
+      i = this.nextTrail;
+      this.nextTrail = 8 + ((this.nextTrail - 7) % 8);
+    } else {
+      i = this.next;
+      this.next = (this.next + 1) % 8;
+    }
     this.ripples[i * 4] = x;
     this.ripples[i * 4 + 1] = y;
     this.ripples[i * 4 + 2] = 0;

@@ -34,7 +34,10 @@ async function boot() {
   wipeArrive();
   const reduced = reducedMotion();
   const small = isSmall();
-  const MAX_CATS = small ? 2 : 3; // cats on the pond at the same time
+  // at most 2 ring cats and 1 water cat at a time (1 and 1 on phones)
+  const MAX_RING = small ? 1 : 2;
+  const MAX_WATER = 1;
+  const MAX_CATS = MAX_RING + MAX_WATER;
   const app = new Application();
   await app.init({
     resizeTo: window,
@@ -144,7 +147,7 @@ async function boot() {
     const a = Math.sqrt(W() * H());
     ring = clamp(a * 0.155, small ? 84 : 96, 210);
   };
-  const bubbleSize = (label: string) => clamp(58 + label.length * 4.2, 84, 124) * (small ? 0.86 : 1);
+  const bubbleSize = (label: string) => clamp(52 + label.length * 9.5, 84, 176) * (small ? 0.9 : 1);
 
   // ---------- floats, cats and bubbles
   const floats: Float[] = [];
@@ -326,7 +329,11 @@ async function boot() {
     return c;
   }
   function nextCat(): CatData | null {
-    const avail = CATS.filter((d) => !active.some((c) => c.data.id === d.id) && tex[d.tex] && (night < 0.5 || d.kind === 'ring'));
+    const live = active.filter((c) => c.state !== 'gone' && !c.extra);
+    const rings = live.filter((c) => c.data.kind === 'ring').length;
+    const swimmers = live.filter((c) => c.data.kind === 'water').length;
+    const avail = CATS.filter((d) => !active.some((c) => c.data.id === d.id) && tex[d.tex] &&
+      (d.kind === 'ring' ? rings < MAX_RING : swimmers < MAX_WATER && night < 0.5));
     if (!avail.length) return null;
     avail.sort((a, b) => (lastSeen[a.id] ?? -1e9) - (lastSeen[b.id] ?? -1e9));
     return avail[Math.floor(Math.random() * Math.min(3, avail.length))];
@@ -427,8 +434,17 @@ async function boot() {
   let drag: { cat: Cat; id: number; sx: number; sy: number; moved: boolean; lastWake: number } | null = null;
   app.stage.eventMode = 'static';
   app.stage.hitArea = screenRect;
+  let lastTrail = { x: -999, y: -999, t: 0 };
   app.stage.on('globalpointermove', (e) => {
     pointer = { x: e.global.x, y: e.global.y };
+    // the water follows the cursor (or a dragging finger): a soft refraction trail with faint rings
+    const moved = Math.hypot(e.global.x - lastTrail.x, e.global.y - lastTrail.y);
+    if (moved > (small ? 26 : 18) && time - lastTrail.t > 0.06) {
+      lastTrail = { x: e.global.x, y: e.global.y, t: time };
+      refract.addRipple(e.global.x, e.global.y, reduced ? 1 : 2.2, true);
+      if (!reduced && Math.random() < 0.45) rings.push({ x: e.global.x, y: e.global.y, t: 0, s: 0.18, wake: true });
+      school.scare(e.global.x, e.global.y, ring * 0.5, true); // fish just drift aside, no dart
+    }
     if (drag && e.pointerId === drag.id) {
       if (Math.hypot(e.global.x - drag.sx, e.global.y - drag.sy) > 7) drag.moved = true;
       if (drag.moved) {
@@ -664,9 +680,9 @@ async function boot() {
     // fish
     const koiN = small ? 4 : 8, goldN = small ? 1 : 3, bettaN = small ? 1 : 2;
     for (let i = 0; i < koiN; i++) {
-      const smallKoi = i >= koiN - 2;
+      const smallKoi = i >= koiN - (small ? 2 : 3);
       const ratio = smallKoi ? 0.5 : 0.7;
-      const z = smallKoi ? (i === koiN - 1 ? Z.shallow : Z.mid) : i < 3 ? Z.deep : Z.mid;
+      const z = smallKoi ? (i >= koiN - 2 ? Z.shallow : Z.mid) : i < 3 ? Z.deep : Z.mid;
       const f = new Fish(tex[koiNames[i % koiNames.length]], 'koi', ring * ratio, z, rand(0, W()), rand(0, H()), true);
       (f as any).__ratio = ratio;
       f.small = smallKoi;

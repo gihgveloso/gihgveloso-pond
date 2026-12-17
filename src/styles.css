@@ -42,77 +42,54 @@ body.home { overflow: hidden; overscroll-behavior: none; }
 }
 .skip:focus { top: 12px; }
 
-/* links floating on the water as soap bubbles */
+/* links: little paper tags on a string, floating or held by a cat */
 .pills { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 .bubble {
-  --d: 96px;
-  position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); border-radius: 50%;
-  display: grid; place-items: center; pointer-events: auto; text-decoration: none;
-  will-change: transform; opacity: 0; animation: bubble-in 1s 0.3s ease-out forwards;
+  --d: 110px;
+  position: absolute; left: 0; top: 0; width: var(--d); height: 44px;
+  pointer-events: auto; text-decoration: none; will-change: transform;
+  filter: drop-shadow(0 3px 0 rgba(66, 104, 94, 0.18)) drop-shadow(0 8px 10px rgba(20, 60, 55, 0.18));
+  opacity: 0; animation: bubble-in 0.9s 0.3s ease-out forwards;
+  transform-origin: 6px 50%;
   -webkit-tap-highlight-color: transparent;
 }
-@keyframes bubble-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bubble-in { to { opacity: 1; } }
+/* the tag: cream paper, pointed end with a punched hole */
 .b-skin {
-  position: absolute; inset: 0; border-radius: 50%;
-  background:
-    radial-gradient(circle at 31% 27%, rgba(255,255,255,0.95) 0 3.5%, rgba(255,255,255,0.45) 5.5%, rgba(255,255,255,0) 15%),
-    radial-gradient(ellipse 22% 9% at 66% 80%, rgba(255,255,255,0.55), rgba(255,255,255,0) 100%),
-    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.03) 52%, rgba(208,236,244,0.2) 70%, rgba(255,250,240,0.5) 93%, rgba(255,255,255,0.15) 100%);
-  box-shadow:
-    inset 0 0 0 1.2px rgba(255,255,255,0.6),
-    inset -6px -8px 14px rgba(140,200,214,0.3),
-    inset 6px 7px 14px rgba(255,214,228,0.25),
-    0 10px 18px rgba(20,60,55,0.12);
-  backdrop-filter: blur(1.4px) brightness(1.07) saturate(1.15);
-  -webkit-backdrop-filter: blur(1.4px) brightness(1.07) saturate(1.15);
-  animation: breathe 4.2s ease-in-out infinite;
-  transition: transform 0.3s, opacity 0.3s;
+  position: absolute; inset: 0;
+  background: #fbf2df url('/paper.svg');
+  clip-path: polygon(16px 0, 100% 2%, 99% 97%, 16px 100%, 0 50%);
+  transition: background-color 0.25s, transform 0.25s;
 }
-/* thin iridescent film around the edge */
 .b-skin::before {
-  content: ''; position: absolute; inset: 0; border-radius: 50%; padding: 2.5px;
-  background: conic-gradient(from 200deg, rgba(255,186,208,0.6), rgba(186,222,255,0.6), rgba(255,238,170,0.55), rgba(190,250,222,0.55), rgba(226,196,255,0.55), rgba(255,186,208,0.6));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-  opacity: 0.75; animation: film 16s linear infinite;
+  content: ''; position: absolute; left: 10px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
+  border-radius: 50%; background: rgba(60, 100, 92, 0.55); box-shadow: inset 0 0 0 1.5px rgba(120, 84, 60, 0.6);
 }
-@keyframes film { to { transform: rotate(360deg); } }
-@keyframes breathe {
-  0%, 100% { transform: scale(1, 1); }
-  33% { transform: scale(1.03, 0.975); }
-  66% { transform: scale(0.98, 1.025); }
+.b-skin::after { /* a faint painted edge */
+  content: ''; position: absolute; inset: 3px 3px 3px 18px; border: 1.2px dashed rgba(150, 110, 80, 0.35); border-radius: 3px;
+}
+/* the string */
+.bubble::before {
+  content: ''; position: absolute; left: -22px; top: 12px; width: 32px; height: 14px;
+  border-top: 1.6px solid rgba(168, 70, 62, 0.75); border-radius: 50% 50% 0 0; transform: rotate(-14deg);
 }
 .b-txt {
-  position: relative; max-width: 82%; text-align: center;
-  font: italic 18px/1.02 var(--serif); letter-spacing: 0.005em; color: #1f3d38;
-  text-shadow: 0 0 5px rgba(255,255,255,0.95), 0 0 12px rgba(255,255,255,0.6);
+  position: absolute; inset: 0 8px 0 24px; display: flex; align-items: center; justify-content: center;
+  font: 600 22px/1 var(--hand); color: #3b2a22; white-space: nowrap; letter-spacing: 0.01em;
 }
 .bubble::after {
-  content: '↗'; position: absolute; right: 14%; top: 13%; font: 14px var(--serif); color: #1f3d38;
-  opacity: 0; transform: scale(0.6); transition: opacity 0.25s, transform 0.25s;
+  content: '↗'; position: absolute; right: 6px; top: 3px; font: 13px var(--serif); color: #8a4a3c;
+  opacity: 0; transition: opacity 0.25s;
 }
-.bubble.hot .b-skin, .bubble:hover .b-skin, .bubble:focus-visible .b-skin { transform: scale(1.07); }
-.bubble.open .b-skin {
-  transform: scale(1.12);
-  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.8), inset -6px -8px 14px rgba(140,200,214,0.3),
-    inset 0 0 24px rgba(255,236,170,0.45), 0 12px 22px rgba(20,60,55,0.16);
-}
-.bubble.open::after { opacity: 1; transform: scale(1); }
-.bubble:focus-visible { outline: 2.5px dashed #1f3d38; outline-offset: 4px; }
-.bubble.pop .b-skin { animation: pop 0.45s ease-out forwards; }
-@keyframes pop {
-  0% { transform: scale(1.1); opacity: 1; }
-  60% { transform: scale(1.45); opacity: 0.5; }
-  100% { transform: scale(1.7); opacity: 0; }
-}
-body.night .b-txt { color: #f3faff; text-shadow: 0 0 6px rgba(4,30,40,0.9), 0 0 14px rgba(4,30,40,0.6); }
-body.night .bubble::after { color: #f3faff; }
-body.night .b-skin { box-shadow: inset 0 0 0 1.2px rgba(220,240,255,0.5), inset -6px -8px 14px rgba(120,190,230,0.3), 0 0 22px rgba(190,230,255,0.18); }
-@media (pointer: coarse) { .b-txt { font-size: 16px; } }
-@media (prefers-reduced-motion: reduce) {
-  .b-skin, .b-skin::before { animation: none; }
-  .bubble { animation: none; opacity: 1; }
-}
+.bubble.hot .b-skin, .bubble:hover .b-skin, .bubble:focus-visible .b-skin { background-color: #fff8ea; transform: translateY(-2px); }
+.bubble.open .b-skin { background-color: #f9e7a8; }
+.bubble.open::after { opacity: 1; }
+.bubble:focus-visible { outline: 2.5px dashed #2e4440; outline-offset: 4px; }
+.bubble.pop .b-skin { animation: tug 0.45s ease-out; }
+@keyframes tug { 30% { transform: translateY(-5px) rotate(-3deg); } 70% { transform: translateY(1px) rotate(1deg); } }
+body.night .bubble { filter: brightness(0.86) drop-shadow(0 0 10px rgba(255, 214, 150, 0.25)); }
+@media (pointer: coarse) { .bubble { height: 46px; } .b-txt { font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { .bubble { animation: none; opacity: 1; } }
 
 /* sound toggle */
 .sound-toggle {

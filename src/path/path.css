@@ -1,6 +1,7 @@
-body.path { overflow-x: hidden; }
+body.path { overflow: hidden; overscroll-behavior: none; }
+.path .stage { touch-action: none; }
 .scroller { width: 1px; pointer-events: none; }
-.path .stage { touch-action: pan-y; }
+
 
 .path-head {
   position: fixed; top: 0; left: 0; right: 0; z-index: 6; pointer-events: none;
