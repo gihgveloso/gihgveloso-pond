@@ -30,6 +30,7 @@ uniform vec3 uGlintColor;
 uniform vec2 uOffset;
 uniform vec4 uRipples[${MAX_RIPPLES}];
 uniform vec4 uPointer; // x, y, radius, strength
+uniform vec2 uPointerDir; // direction the cursor is moving
 
 vec2 wave(vec2 p, float t){
   float a = sin(p.x*0.011 + t*0.9) + sin(p.y*0.016 - t*0.7) + sin((p.x+p.y)*0.007 + t*0.45);
@@ -60,7 +61,8 @@ void main(void){
   vec2 dp = px - uPointer.xy;
   float dd = length(dp);
   float fall = exp(-dd * dd / max(uPointer.z * uPointer.z, 1.0));
-  off += (dp / (dd + 1.0)) * sin(dd * 0.12 - uTime * 6.0) * fall * uPointer.w;
+  // the water is pushed along with the cursor, with a soft bulge and a gentle ring around it
+  off += (-uPointerDir * 1.6 + (dp / (dd + 1.0)) * sin(dd * 0.09 - uTime * 4.0) * 0.45) * fall * uPointer.w;
   vec2 uv = clamp(vTextureCoord + off * uInputSize.zw, uInputClamp.xy, uInputClamp.zw);
   vec4 c = texture(uTexture, uv);
   // painterly sun glints: soft blobs where two slow noise fields peak together
@@ -121,6 +123,7 @@ export class RefractionFilter extends Filter {
           uGlintColor: { value: new Float32Array([1, 0.98, 0.9]), type: 'vec3<f32>' },
           uOffset: { value: new Float32Array([0, 0]), type: 'vec2<f32>' },
           uPointer: { value: new Float32Array([-999, -999, 1, 0]), type: 'vec4<f32>' },
+          uPointerDir: { value: new Float32Array([0, 0]), type: 'vec2<f32>' },
           uRipples: { value: new Float32Array(MAX_RIPPLES * 4), type: 'vec4<f32>', size: MAX_RIPPLES },
         },
       },

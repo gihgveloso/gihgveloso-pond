@@ -3,7 +3,7 @@ import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource/caveat/400.css';
 import '../styles.css';
 import { Application, Assets, BlurFilter, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
-import { LINKS, SITE, type CatLink } from '../config';
+import { LINKS, SITE } from '../config';
 import { Fish, makeFishLayers, School, Z } from '../engine/fish';
 import { CausticFilter, hexToRgb, lerpColor, RefractionFilter } from '../engine/water';
 import { clamp, easeOut, isSmall, lerp, radialTexture, rand, reducedMotion, vignetteTexture } from '../engine/util';
@@ -87,6 +87,10 @@ async function boot() {
   const fog = new Sprite(Texture.WHITE);
   const textL = new Container();
   const moonL = new Container();
+  const fishLabels = new Container();
+  fishLabels.eventMode = 'none';
+  type LinkFish = { key: string; f: Fish; label: Text; shadow: Text; hot: number; x: number; y: number };
+  const linkFish: LinkFish[] = [];
   under.addChild(floorG, fishL.shadowFloor, fog, fishL.deep, fishL.mid, fishL.glow, textL, fishL.shadowText, fishL.shallow, moonL);
 
   const surface = new Container();
@@ -98,7 +102,7 @@ async function boot() {
   const foliageL = new Container();
   foliageL.filters = [new BlurFilter({ strength: small ? 1 : 1.6, quality: 2 })];
   const vignette = new Sprite(vignetteTexture());
-  app.stage.addChild(under, surface, airL, foliageL, vignette);
+  app.stage.addChild(under, surface, fishLabels, airL, foliageL, vignette);
   // decorative layers never catch the pointer (the stage is interactive, so children inherit that)
   for (const o of [vignette, foliageL, airL, ringG, fishL.shallow, fishL.shadowText, textL, fishL.mid, fishL.deep, fishL.glow, fog, fishL.shadowFloor, floorG]) o.eventMode = 'none';
 
@@ -273,36 +277,8 @@ async function boot() {
   // Each word has a real (invisible) link laid over it, so it can be clicked, tabbed to and read aloud.
   const linkHost = document.getElementById('pills')!;
   type WaterLink = { key: string; t: Text; sh: Text; a: HTMLAnchorElement; hot: number; hotT: number; lastRipple: number };
-  const waterLinks: WaterLink[] = Object.keys(LINKS).map((key) => {
-    const link: CatLink = LINKS[key];
-    const style = { fontFamily: 'Instrument Serif', fontStyle: 'italic' as const, fontSize: 30, fill: 0xfff8ec };
-    const t = new Text({ text: link.label, style, resolution: 2 });
-    const sh = new Text({ text: link.label, style: { ...style, fill: 0x214a43 }, resolution: 2 });
-    t.anchor.set(0.5);
-    sh.anchor.set(0.5);
-    textL.addChild(t);
-    shadowWrap.addChild(sh);
-    const a = document.createElement('a');
-    a.className = 'water-link';
-    a.href = link.href;
-    a.textContent = link.label;
-    if (link.external) {
-      a.target = '_blank';
-      a.rel = 'noopener';
-    } else a.dataset.wipe = '';
-    linkHost.appendChild(a);
-    const wl: WaterLink = { key, t, sh, a, hot: 0, hotT: 0, lastRipple: 0 };
-    a.addEventListener('mouseenter', () => (wl.hotT = 1));
-    a.addEventListener('mouseleave', () => (wl.hotT = 0));
-    a.addEventListener('focus', () => (wl.hotT = 1));
-    a.addEventListener('blur', () => (wl.hotT = 0));
-    a.addEventListener('click', (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-      splash(t.x, t.y, 0.9);
-      sound.plop(0.9);
-    });
-    return wl;
-  });
+  const waterLinks: WaterLink[] = []; // replaced by the link fish
+
   hookLinks(linkHost);
   function layoutLinks() {
     const w = W();
@@ -329,8 +305,6 @@ async function boot() {
       }
       y += size * 1.6;
     }
-    // keep cats and floating things off the links too
-    titleRect.h = y - titleRect.y;
   }
   layoutLinks();
   linksReady = true;
@@ -476,6 +450,7 @@ async function boot() {
   let pointer: { x: number; y: number } | null = null;
   let lastPointer = { x: 0, y: 0 };
   let lensK = 0;
+  const pVel = { x: 0, y: 0 };
   let drag: { cat: Cat; id: number; sx: number; sy: number; moved: boolean; lastWake: number } | null = null;
   app.stage.eventMode = 'static';
   app.stage.hitArea = screenRect;
@@ -487,10 +462,7 @@ async function boot() {
     const moved = Math.hypot(e.global.x - lastTrail.x, e.global.y - lastTrail.y);
     if (moved > (small ? 16 : 12) && time - lastTrail.t > 0.03) {
       lastTrail = { x: e.global.x, y: e.global.y, t: time };
-      // the cursor draws a path on the water: a soft wake that widens and fades behind it
-      trail.push({ x: e.global.x, y: e.global.y, t: 0 });
-      if (trail.length > 60) trail.shift();
-      if (trail.length % 3 === 0) refract.addRipple(e.global.x, e.global.y, reduced ? 1 : 2, true);
+      if (Math.random() < 0.35) refract.addRipple(e.global.x, e.global.y, reduced ? 0.8 : 1.6, true);
       school.scare(e.global.x, e.global.y, ring * 0.5, true); // fish just drift aside, no dart
     }
     if (drag && e.pointerId === drag.id) {
@@ -511,7 +483,26 @@ async function boot() {
   };
   app.stage.on('pointerup', endDrag);
   app.stage.on('pointerupoutside', endDrag);
-  app.stage.on('pointerdown', (e) => tapWater(e.global.x, e.global.y));
+  const fishAt = (x: number, y: number) => {
+    let best: LinkFish | null = null, bd = 1e9;
+    for (const l of linkFish) {
+      const d = Math.min(Math.hypot(l.f.x - x, l.f.y - y), Math.hypot(l.label.x - x, l.label.y - y) * 1.2);
+      if (d < Math.max(l.f.length * 0.5, 36) && d < bd) { bd = d; best = l; }
+    }
+    return best;
+  };
+  app.stage.on('pointerdown', (e) => {
+    const l = fishAt(e.global.x, e.global.y);
+    if (l) {
+      splash(l.f.x, l.f.y, 0.9);
+      sound.plop(0.9);
+      const link = LINKS[l.key];
+      if (link.external) window.open(link.href, '_blank', 'noopener');
+      else wipeTo(link.href, e.global.x, e.global.y);
+      return;
+    }
+    tapWater(e.global.x, e.global.y);
+  });
 
   function wireCat(c: Cat) {
     c.sprite.on('pointerover', () => (c.hoverTarget = 1));
@@ -726,7 +717,7 @@ async function boot() {
   ];
   loadInto(second).then(() => {
     // fish
-    const koiN = small ? 4 : 8, goldN = small ? 1 : 3, bettaN = small ? 1 : 2;
+    const koiN = small ? 2 : 5, goldN = small ? 1 : 3, bettaN = small ? 1 : 2;
     for (let i = 0; i < koiN; i++) {
       const smallKoi = i >= koiN - (small ? 2 : 3);
       const ratio = smallKoi ? 0.5 : 0.7;
@@ -736,6 +727,21 @@ async function boot() {
       f.small = smallKoi;
       school.add(f);
     }
+    // four koi carry the links: their name floats in the water beside them
+    const linkKeys = Object.keys(LINKS);
+    linkKeys.forEach((key, i) => {
+      const f = new Fish(tex[['koi_kohaku', 'koi_gold', 'koi_tancho', 'koi_showa'][i % 4]], 'koi', ring * 0.6, 0.62, rand(W() * 0.2, W() * 0.8), rand(H() * 0.2, H() * 0.8));
+      (f as any).__ratio = 0.6;
+      f.baseSpeed *= 0.7;
+      school.add(f);
+      const style = { fontFamily: 'Instrument Serif', fontStyle: 'italic' as const, fontSize: clamp(ring * 0.2, 20, 30), fill: 0xfff8ec };
+      const label = new Text({ text: LINKS[key].label, style, resolution: 2 });
+      const shadow = new Text({ text: LINKS[key].label, style: { ...style, fill: 0x1e453e }, resolution: 2 });
+      for (const t of [label, shadow]) t.anchor.set(0.5);
+      shadow.alpha = 0.7;
+      fishLabels.addChild(shadow, label);
+      linkFish.push({ key, f, label, shadow, hot: 0, x: f.x, y: f.y });
+    });
     for (let i = 0; i < goldN; i++) {
       const f = new Fish(tex[goldNames[i % 2]], 'gold', ring * 0.35, rand(0.42, 0.62), rand(0, W()), rand(0, H()));
       (f as any).__ratio = 0.35;
@@ -901,11 +907,41 @@ async function boot() {
     refract.update(dt, reduced ? t * 0.4 : t);
     // the water under the cursor swirls a little, more when the cursor moves fast
     if (pointer) {
-      const sp = Math.hypot(pointer.x - lastPointer.x, pointer.y - lastPointer.y) / Math.max(dt, 1e-3);
+      const vx = (pointer.x - lastPointer.x) / Math.max(dt, 1e-3), vy = (pointer.y - lastPointer.y) / Math.max(dt, 1e-3);
       lastPointer = { ...pointer };
-      lensK = 0; void sp; // no swirl under the cursor, the wake path does the work
-      (refract.u.uPointer as Float32Array).set([pointer.x, pointer.y, ring * 0.55, lensK]);
+      pVel.x += (vx - pVel.x) * Math.min(1, dt * 5);
+      pVel.y += (vy - pVel.y) * Math.min(1, dt * 5);
+      const sp = Math.hypot(pVel.x, pVel.y);
+      lensK += (clamp(sp / 450, 0, 1) * (reduced ? 1.5 : 5) - lensK) * Math.min(1, dt * 4);
+      (refract.u.uPointer as Float32Array).set([pointer.x, pointer.y, ring * 0.75, lensK]);
+      (refract.u.uPointerDir as Float32Array).set(sp > 1 ? [pVel.x / sp, pVel.y / sp] : [0, 0]);
     }
+    const hoverFish = pointer ? fishAt(pointer.x, pointer.y) : null;
+    app.canvas.style.cursor = hoverFish ? 'pointer' : '';
+    linkFish.forEach((l, i) => {
+      const f = l.f;
+      // two swim above the title and two below it, never across it
+      const above = i % 2 === 0;
+      const top = above ? H() * 0.1 : titleRect.y + titleRect.h + 20;
+      const bottom = above ? titleRect.y - 30 : H() * 0.9;
+      const leftHalf = i < 2; // each link fish keeps to its own quarter, so the names never pile up
+      f.bounds = { x: leftHalf ? W() * 0.12 : W() * 0.52, y: top, w: W() * 0.36, h: Math.max(60, bottom - top) };
+      l.hot += ((hoverFish === l ? 1 : 0) - l.hot) * Math.min(1, dt * 6);
+      f.slow = l.hot;
+      // the name trails softly just below the fish, always upright so it stays readable
+      const tx = f.x - Math.cos(f.heading) * f.length * 0.15, ty = f.y + f.length * 0.32 + 6;
+      l.x += (tx - l.x) * Math.min(1, dt * 3);
+      l.y += (ty - l.y) * Math.min(1, dt * 3);
+      l.label.position.set(l.x, l.y);
+      l.shadow.position.set(l.x + 1, l.y + 2.5);
+      const a = 0.85 + 0.15 * l.hot;
+      l.label.alpha = a;
+      l.label.scale.set(1 + 0.12 * l.hot);
+      l.shadow.scale.copyFrom(l.label.scale);
+      l.label.tint = lerpColor(0xffffff, 0xfff0b0, l.hot);
+      if (l.hot > 0.6 && Math.random() < dt * 2.5) refract.addRipple(f.x, f.y, 2, true);
+      void i;
+    });
     for (const l of waterLinks) {
       l.hot += (l.hotT - l.hot) * Math.min(1, dt * 6);
       l.t.scale.set(1 + 0.08 * l.hot);

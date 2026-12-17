@@ -51,6 +51,8 @@ export class Fish {
   private nextFlare = 4 + Math.random() * 8;
   hover = 0; // goldfish hover pause
   small = false; // small koi may rise to the shallow layer, big ones stay deep or mid
+  slow = 0; // 0..1, a link fish slows down while you hover it
+  bounds?: Bounds; // own swimming area (link fish stay away from the edges)
 
   constructor(
     tex: Texture,
@@ -164,6 +166,7 @@ export class Fish {
       this.flare = Math.max(0, this.flare - dt * 0.6);
     }
     if (reduced) speedMul *= 0.35;
+    speedMul *= 1 - 0.85 * this.slow;
 
     this.turnVel += (desiredTurn - this.turnVel) * Math.min(1, dt * 2.2);
     this.heading += this.turnVel * dt;
@@ -246,7 +249,7 @@ export class School {
   // shallowBounds: where the surface swimmers like to be (over the title on the pond)
   update(dt: number, t: number, bounds: Bounds, opts: { reduced: boolean; night: number }, shallowBounds?: Bounds) {
     for (const f of this.fish) {
-      f.update(dt, t, shallowBounds && f.z > 0.72 ? shallowBounds : bounds, this.shallowCount, opts);
+      f.update(dt, t, f.bounds ?? (shallowBounds && f.z > 0.72 ? shallowBounds : bounds), this.shallowCount, opts);
       f.attach(this.layers);
     }
   }
