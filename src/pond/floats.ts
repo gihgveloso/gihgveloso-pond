@@ -112,7 +112,8 @@ export function collideFloats(fs: Float[]) {
       const min = a.r + b.r;
       if (d < min) {
         const nx = dx / d, ny = dy / d;
-        const ma = a.kind === 'cat' ? 3 : 1, mb = b.kind === 'cat' ? 3 : 1;
+        const mass = (f: Float) => (f.kind === 'pad' ? 60 : f.kind === 'cat' ? 3 : 1); // lily pads hardly budge
+        const ma = mass(a), mb = mass(b);
         const push = (min - d) / (ma + mb);
         a.x -= nx * push * mb;
         a.y -= ny * push * mb;

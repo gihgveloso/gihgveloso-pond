@@ -148,6 +148,8 @@ async function boot() {
   // ---------- sizes
   let ring = 160;
   let linksReady = false;
+  let marginLinksReady = false;
+  let linkSpots: { x: number; y: number }[] = [];
   const measure = () => {
     const a = Math.sqrt(W() * H());
     ring = clamp(a * 0.155, small ? 84 : 96, 210);
@@ -257,6 +259,16 @@ async function boot() {
           f.vx += (dx / d) * k * dt;
           f.vy += (dy / d) * k * dt;
         }
+      }
+    }
+    // and away from the handwritten links in the margins
+    for (const p of linkSpots) {
+      const dx = f.x - p.x, dy = f.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const rr = f.r + 70;
+      if (d < rr) {
+        f.vx += (dx / d) * (1 - d / rr) * 120 * dt;
+        f.vy += (dy / d) * (1 - d / rr) * 120 * dt;
       }
     }
     const reach = foliageSize() * 0.68 + f.r * 0.6;
@@ -462,7 +474,7 @@ async function boot() {
     const moved = Math.hypot(e.global.x - lastTrail.x, e.global.y - lastTrail.y);
     if (moved > (small ? 16 : 12) && time - lastTrail.t > 0.03) {
       lastTrail = { x: e.global.x, y: e.global.y, t: time };
-      if (Math.random() < 0.35) refract.addRipple(e.global.x, e.global.y, reduced ? 0.8 : 1.6, true);
+      if (Math.random() < 0.35) refract.addRipple(e.global.x, e.global.y, reduced ? 0.5 : 0.9, true);
       school.scare(e.global.x, e.global.y, ring * 0.5, true); // fish just drift aside, no dart
     }
     if (drag && e.pointerId === drag.id) {
@@ -492,7 +504,7 @@ async function boot() {
     return best;
   };
   app.stage.on('pointerdown', (e) => {
-    const l = fishAt(e.global.x, e.global.y);
+    const l = null as LinkFish | null;
     if (l) {
       splash(l.f.x, l.f.y, 0.9);
       sound.plop(0.9);
@@ -597,7 +609,55 @@ async function boot() {
   function foliageSize() {
     return small ? Math.min(W(), H()) * 0.6 : Math.max(W(), H()) * 0.27;
   }
+  // ---------- links: handwritten in the margins of the pond, beside the foliage
+  // a quiet menu across the top of the page, out of the water
+  const topMenu = document.createElement('nav');
+  topMenu.className = 'top-menu';
+  topMenu.setAttribute('aria-label', 'main');
+  document.body.appendChild(topMenu);
+  const marginLinks = Object.keys(LINKS).map((key, i) => {
+    const link = LINKS[key];
+    const a = document.createElement('a');
+    a.className = 'top-link';
+    a.href = link.href;
+    a.innerHTML = `<span>${link.label}</span>`;
+    if (link.external) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    } else a.dataset.wipe = '';
+    a.style.setProperty('--tilt', `${[-4, 3, 4, -3][i % 4]}deg`);
+    topMenu.appendChild(a);
+    let lastRipple = 0;
+    const rippleHere = () => {
+      if (time - lastRipple < 0.35) return;
+      lastRipple = time;
+      const r = a.getBoundingClientRect();
+      refract.addRipple(r.left + r.width / 2, r.top + r.height / 2, 3.5, true);
+      rings.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, t: 0, s: 0.45, wake: true });
+    };
+    a.addEventListener('mouseenter', rippleHere);
+    a.addEventListener('mousemove', rippleHere);
+    a.addEventListener('focus', rippleHere);
+    a.addEventListener('click', () => sound.plop(0.8));
+    return a;
+  });
+  hookLinks(topMenu);
+  function layoutMarginLinks() {
+    return; // the menu lays itself out with CSS
+    const fs = foliageSize();
+    const w = W(), h = H();
+    // just inside each corner's leaves, on the water side
+    const spots = small
+      ? [[0.5 * fs, 0.58 * fs], [w - 0.5 * fs, 0.5 * fs], [0.42 * fs, h - 0.52 * fs], [w - 0.5 * fs, h - 0.6 * fs]]
+      : [[0.72 * fs, 0.5 * fs], [w - 0.58 * fs, 0.42 * fs], [0.5 * fs, h - 0.46 * fs], [w - 0.78 * fs, h - 0.56 * fs]];
+    linkSpots = spots.map(([x, y]) => ({ x, y }));
+    marginLinks.forEach((a, i) => {
+      a.style.left = `${spots[i][0]}px`;
+      a.style.top = `${spots[i][1]}px`;
+    });
+  }
   function layoutFoliage() {
+    if (typeof layoutMarginLinks === 'function' && marginLinksReady) layoutMarginLinks();
     const s = foliageSize();
     const spots = [
       { x: 0, y: 0, sx: 1 }, // hydrangeas, top-left
@@ -717,7 +777,7 @@ async function boot() {
   ];
   loadInto(second).then(() => {
     // fish
-    const koiN = small ? 2 : 5, goldN = small ? 1 : 3, bettaN = small ? 1 : 2;
+    const koiN = small ? 4 : 8, goldN = small ? 1 : 3, bettaN = small ? 1 : 2;
     for (let i = 0; i < koiN; i++) {
       const smallKoi = i >= koiN - (small ? 2 : 3);
       const ratio = smallKoi ? 0.5 : 0.7;
@@ -727,21 +787,6 @@ async function boot() {
       f.small = smallKoi;
       school.add(f);
     }
-    // four koi carry the links: their name floats in the water beside them
-    const linkKeys = Object.keys(LINKS);
-    linkKeys.forEach((key, i) => {
-      const f = new Fish(tex[['koi_kohaku', 'koi_gold', 'koi_tancho', 'koi_showa'][i % 4]], 'koi', ring * 0.6, 0.62, rand(W() * 0.2, W() * 0.8), rand(H() * 0.2, H() * 0.8));
-      (f as any).__ratio = 0.6;
-      f.baseSpeed *= 0.7;
-      school.add(f);
-      const style = { fontFamily: 'Instrument Serif', fontStyle: 'italic' as const, fontSize: clamp(ring * 0.2, 20, 30), fill: 0xfff8ec };
-      const label = new Text({ text: LINKS[key].label, style, resolution: 2 });
-      const shadow = new Text({ text: LINKS[key].label, style: { ...style, fill: 0x1e453e }, resolution: 2 });
-      for (const t of [label, shadow]) t.anchor.set(0.5);
-      shadow.alpha = 0.7;
-      fishLabels.addChild(shadow, label);
-      linkFish.push({ key, f, label, shadow, hot: 0, x: f.x, y: f.y });
-    });
     for (let i = 0; i < goldN; i++) {
       const f = new Fish(tex[goldNames[i % 2]], 'gold', ring * 0.35, rand(0.42, 0.62), rand(0, W()), rand(0, H()));
       (f as any).__ratio = 0.35;
@@ -764,7 +809,7 @@ async function boot() {
       f.drift = 0.3;
       f.rockAmp = 0.005;
       f.rotDrift = 0.03;
-      f.collide = false;
+      f.collide = true; // a physical edge: cats bump into the pads instead of floating over them
       (f as any).__pad = i;
       const hm = small ? [[0.14, 0.64], [0.84, 0.36]] : [[0.17, 0.44], [0.86, 0.6], [0.62, 0.87]];
       f.x = hm[i % hm.length][0] * W();
@@ -912,12 +957,12 @@ async function boot() {
       pVel.x += (vx - pVel.x) * Math.min(1, dt * 5);
       pVel.y += (vy - pVel.y) * Math.min(1, dt * 5);
       const sp = Math.hypot(pVel.x, pVel.y);
-      lensK += (clamp(sp / 450, 0, 1) * (reduced ? 1.5 : 5) - lensK) * Math.min(1, dt * 4);
-      (refract.u.uPointer as Float32Array).set([pointer.x, pointer.y, ring * 0.75, lensK]);
+      lensK += (clamp(sp / 450, 0, 1) * (reduced ? 1 : 2.4) - lensK) * Math.min(1, dt * 4);
+      (refract.u.uPointer as Float32Array).set([pointer.x, pointer.y, ring * 0.32, lensK]);
       (refract.u.uPointerDir as Float32Array).set(sp > 1 ? [pVel.x / sp, pVel.y / sp] : [0, 0]);
     }
-    const hoverFish = pointer ? fishAt(pointer.x, pointer.y) : null;
-    app.canvas.style.cursor = hoverFish ? 'pointer' : '';
+    const hoverFish = null as LinkFish | null;
+    void fishAt;
     linkFish.forEach((l, i) => {
       const f = l.f;
       // two swim above the title and two below it, never across it
@@ -1287,6 +1332,8 @@ async function boot() {
   layout();
   document.addEventListener('visibilitychange', () => (document.hidden ? app.ticker.stop() : app.ticker.start()));
 
+  marginLinksReady = true;
+  layoutMarginLinks();
   mountSoundToggle();
   // an obvious day / night switch (the moon's reflection still works too)
   const nb = document.createElement('button');
